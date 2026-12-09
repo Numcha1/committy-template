@@ -1,0 +1,949 @@
+<div class="shell" [inert]="!!detail() || !!draft() || importing()">
+  <aside class="sidebar">
+    <a class="brand" href="./" aria-label="COMMITTY"
+      ><span class="brand-icon icon">account_balance_wallet</span
+      ><span>COMMITTY<small>FINANCIAL COMMITMENTS</small></span></a
+    >
+    <div class="nav-label">พื้นที่ทำงาน</div>
+    <nav aria-label="เมนูหลัก">
+      @for (item of navigation; track item.key) {
+        <button
+          [class.selected]="view() === item.key"
+          [attr.aria-current]="view() === item.key ? 'page' : null"
+          (click)="changeView(item.key)"
+        >
+          <span class="icon">{{ item.icon }}</span><span
+            >{{ item.label }}
+            @if (item.key === 'Service' || item.key === 'Capital' || item.key === 'LG') {
+              <small>{{ item.key }}</small>
+            }
+          </span>
+          @if (view() === item.key) {
+            <span class="nav-dot"></span>
+          }
+        </button>
+      }
+    </nav>
+    <div class="workspace">
+      <span class="icon">local_hospital</span>
+      <div><strong>COMMITTY Workspace</strong><small>ฝ่ายบัญชีและการเงิน</small></div>
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <div class="breadcrumb" aria-label="ตำแหน่งปัจจุบัน">
+        <span>พื้นที่ทำงาน</span><span class="icon">chevron_right</span
+        ><strong>{{ current().label }}</strong>
+      </div>
+      <div class="top-actions">
+        <button
+          class="bell"
+          aria-label="ดูสัญญาใกล้หมดอายุ"
+          title="ดูสัญญาใกล้หมดอายุ"
+          (click)="changeView('Service'); filter.set('ใกล้หมดอายุ')"
+        >
+          <span class="icon">notifications</span>
+          @if (serviceAlerts()) {
+            <i></i>
+          }
+        </button>
+        <div class="avatar" title="ฝ่ายบัญชี">AC</div>
+      </div>
+    </header>
+
+    <main>
+      <h1 class="sr-only">{{ current().label }}</h1>
+      <section class="metrics" aria-label="ยอดสรุป">
+        <div class="metric">
+          <span class="metric-icon blue icon">folder_open</span>
+          <div>
+            <div class="metric-label">รายการทั้งหมด</div>
+            <strong>{{ scoped().length | number }}</strong><small>รายการ</small>
+          </div>
+        </div>
+        <div class="metric">
+          <span class="metric-icon green icon">task_alt</span>
+          <div>
+            <div class="metric-label">รายการที่มีผล</div>
+            <strong>{{ active() | number }}</strong><small>รายการ</small>
+          </div>
+        </div>
+        <button
+          class="metric"
+          [class.metric-selected]="filter() === 'ใกล้หมดอายุ'"
+          [attr.aria-pressed]="filter() === 'ใกล้หมดอายุ'"
+          (click)="filter.set(filter() === 'ใกล้หมดอายุ' ? '' : 'ใกล้หมดอายุ')"
+        >
+          <span class="metric-icon amber icon">schedule</span>
+          <div>
+            <div class="metric-label">ใกล้หมดอายุ</div>
+            <strong>{{ expiring() | number }}</strong><small>ภายใน 3 เดือน</small>
+          </div>
+        </button>
+        <div class="metric">
+          <span class="metric-icon violet icon">payments</span>
+          <div>
+            <div class="metric-label">ภาระผูกพันคงเหลือ</div>
+            <strong>฿{{ balance() | number: '1.0-2' }}</strong
+            ><small>ณ {{ dateLabel(displayedDate()) }}</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" [class.service-panel]="view() === 'Service'">
+        <div class="panel-head">
+          <div>
+            <h2>
+              {{
+                view() === 'Reports'
+                  ? 'สรุปรายงานตามงวด'
+                  : view() === 'Overview'
+                    ? 'รายการภาระผูกพัน'
+                    : 'รายการ' + current().label
+              }}
+            </h2>
+            <p>
+              {{
+                view() === 'Reports'
+                  ? 'เลือกประเภทและวันที่เพื่อแสดงยอด ณ วันสิ้นงวด'
+                  : 'ค้นหาและตรวจสอบรายละเอียดของแต่ละรายการ'
+              }}
+            </p>
+          </div>
+          @let selectedModule = module();
+          <div class="panel-actions">
+            @if (view() !== 'Reports' && selectedModule !== 'Overview') {
+              @if (selectedModule === 'Capital') {
+                <button class="secondary" (click)="setImportOpen(true)">
+                  <span class="icon">upload</span>นำเข้า Excel
+                </button>
+              }
+              <button class="primary" (click)="openForm(selectedModule)">
+                <span class="icon">add</span
+                >{{ selectedModule === 'Service' ? 'เพิ่มสัญญาบริการ' : 'เพิ่มรายการ' }}
+              </button>
+            }
+          </div>
+        </div>
+        <div class="toolbar">
+          <label class="search"
+            ><span class="icon">search</span
+            ><input
+              aria-label="ค้นหารายการ"
+              [placeholder]="
+                view() === 'Service'
+                  ? 'ค้นหาเลขสัญญา, GL code หรือคู่สัญญา...'
+                  : 'ค้นหาเลขอ้างอิง รายการ หรือคู่สัญญา...'
+              "
+              [ngModel]="query()"
+              (ngModelChange)="query.set($event); page.set(1)"
+          /></label>
+          <div class="filters">
+            @if (view() === 'Reports') {
+              <select
+                aria-label="ประเภทรายงาน"
+                [ngModel]="reportModule()"
+                (ngModelChange)="selectReport($event)"
+              >
+                <option>Service</option>
+                <option>Capital</option>
+                <option>LG</option>
+              </select>
+              @if (selectedModule === 'Service') {
+                <label class="inline-field"
+                  >เริ่มงวด
+                  <input
+                    type="date"
+                    aria-label="วันเริ่มงวด"
+                    [ngModel]="beginning()"
+                    (ngModelChange)="setDateField(beginning, $event, asAt())"
+                    [max]="asAt()"
+                /></label>
+              }
+            }
+            <select
+              aria-label="สาขา"
+              [ngModel]="branch()"
+              (ngModelChange)="branch.set($event); page.set(1)"
+            >
+              <option value="">ทุกสาขา</option>
+              @for (item of branches(); track item) {
+                <option>{{ item }}</option>
+              }
+            </select>
+            @if (view() !== 'Reports') {
+              <select
+                aria-label="สถานะ"
+                [ngModel]="filter()"
+                (ngModelChange)="filter.set($event); page.set(1)"
+              >
+                <option value="">ทุกสถานะ</option>
+                @for (item of statuses; track item) {
+                  <option>{{ item }}</option>
+                }
+              </select>
+            }
+            @if (view() !== 'Service') {
+              <label class="inline-field"
+                >ณ วันที่
+                <input
+                  type="date"
+                  aria-label="วันที่อ้างอิง"
+                  [ngModel]="asAt()"
+                  (ngModelChange)="setReportEnd($event)"
+              /></label>
+            }
+            @if (hasFilters()) {
+              <button type="button" class="clear-filters" (click)="clearFilters()">
+                <span class="icon" aria-hidden="true">filter_alt_off</span> ล้างตัวกรอง
+              </button>
+            }
+          </div>
+        </div>
+        @if (view() === 'Service') {
+          <div class="service-periods">
+            <fieldset>
+              <legend><span class="icon" aria-hidden="true">date_range</span> ช่วงค่าใช้จ่าย</legend>
+              <label
+                >เริ่มต้น
+                <input
+                  type="date"
+                  aria-label="Expenses Begin"
+                  [ngModel]="serviceExpenseBegin()"
+                  [max]="serviceExpenseEnd()"
+                  (ngModelChange)="setDateField(serviceExpenseBegin, $event, serviceExpenseEnd())"
+              /></label>
+              <label
+                >สิ้นสุด
+                <input
+                  type="date"
+                  aria-label="Expenses End"
+                  [ngModel]="serviceExpenseEnd()"
+                  (ngModelChange)="setServiceExpenseEnd($event)"
+              /></label>
+            </fieldset>
+            <fieldset>
+              <legend><span class="icon" aria-hidden="true">event</span> วันที่อ้างอิงภาระผูกพัน</legend>
+              <label
+                >ณ วันที่
+                <input
+                  type="date"
+                  aria-label="Commitment As at"
+                  [ngModel]="serviceAsAt()"
+                  (ngModelChange)="setDateField(serviceAsAt, $event)"
+              /></label>
+            </fieldset>
+            <div class="table-navigation" role="group" aria-label="เลื่อนดูคอลัมน์">
+              <button
+                type="button"
+                class="row-link icon"
+                aria-label="เลื่อนตารางไปทางซ้าย"
+                [disabled]="!canScrollServiceLeft()"
+                title="เลื่อนตารางไปทางซ้าย"
+                (click)="
+                  serviceTable.scrollBy({
+                    left: -serviceTable.clientWidth * 0.65,
+                    behavior: 'smooth',
+                  })
+                "
+              >
+                chevron_left
+              </button>
+              <button
+                type="button"
+                class="row-link icon"
+                aria-label="เลื่อนตารางไปทางขวา"
+                [disabled]="!canScrollServiceRight()"
+                title="เลื่อนตารางไปทางขวา"
+                (click)="
+                  serviceTable.scrollBy({
+                    left: serviceTable.clientWidth * 0.65,
+                    behavior: 'smooth',
+                  })
+                "
+              >
+                chevron_right
+              </button>
+            </div>
+          </div>
+          <div
+            #serviceTable
+            class="table-wrap service-table-wrap"
+            (scroll)="updateServiceScroll(serviceTable)"
+            tabindex="0"
+            role="region"
+            aria-label="ตารางสัญญาบริการ เลื่อนขึ้นลงเพื่อดูรายการ และเลื่อนซ้ายขวาเพื่อดูคอลัมน์"
+          >
+            <table class="service-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="agreement-col">Agreement No.</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">GL code</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Contractor</th>
+                  <th scope="col" class="group-start">Begin</th>
+                  <th scope="col">End</th>
+                  <th scope="col" class="service-heading">Contract period <small>Months</small></th>
+                  <th scope="col" class="service-heading">
+                    Monthly rate <small>Includes VAT</small>
+                  </th>
+                  <th scope="col" class="group-start">
+                    <abbr title="Expenses Begin">Begin</abbr>
+                  </th>
+                  <th scope="col"><abbr title="Expenses End">End</abbr></th>
+                  <th scope="col" class="num">Month-Expense</th>
+                  <th scope="col" class="num">Expenses</th>
+                  <th scope="col" class="group-start num">Remaining Month</th>
+                  <th scope="col" class="num">Not more than 1 Year</th>
+                  <th scope="col" class="num">1 - 5 years</th>
+                  <th scope="col" class="num">After 5 years</th>
+                  <th scope="col" class="num service-total">Total</th>
+                  <th class="group-start" scope="col">เงื่อนไข</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of pageRows(); track item.id) {
+                  @let statusLabel = status(item);
+                  <tr>
+                    <td class="agreement-col">
+                      <button
+                        class="ref"
+                        (click)="openDetail(item)"
+                        [attr.aria-label]="'รายละเอียด ' + item.id"
+                      >
+                        {{ item.id }}
+                      </button>
+                      <small
+                        class="status agreement-status"
+                        [class.active]="statusLabel === 'มีผล'"
+                        [class.warning]="statusLabel === 'ใกล้หมดอายุ'"
+                      >
+                        <i></i>{{ statusLabel }}
+                      </small>
+                    </td>
+                    <td>{{ item.type || 'LO' }}</td>
+                    <td>{{ item.glCode || '—' }}</td>
+                    <td class="contract-name">{{ item.name }}</td>
+                    <td class="contract-name">{{ item.party }}</td>
+                    <td class="group-start">{{ serviceDateLabel(item.start) }}</td>
+                    <td>{{ serviceDateLabel(item.end) }}</td>
+                    <td class="num">{{ contractMonths(item) }}</td>
+                    <td class="num">{{ item.amount | number: '1.2-2' }}</td>
+                    <td class="group-start">{{ serviceDateLabel(serviceExpenseBegin()) }}</td>
+                    <td>{{ serviceDateLabel(serviceExpenseEnd()) }}</td>
+                    <td class="num">{{ expenseMonths(item) }}</td>
+                    <td class="num">{{ expense(item) | number: '1.2-2' }}</td>
+                    <td class="group-start num">{{ remainingMonths(item) }}</td>
+                    @for (value of commitmentValues(item); track $index) {
+                      <td class="num">{{ value | number: '1.2-2' }}</td>
+                    }
+                    <td class="num service-total">
+                      <strong>{{ remaining(item) | number: '1.2-2' }}</strong>
+                    </td>
+                    <td class="group-start">
+                      <span class="branch">{{ item.condition }}</span>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td class="empty service-empty" colspan="19">
+                      <div>
+                        <span class="icon" aria-hidden="true">search_off</span>
+                        <strong>{{
+                          hasFilters() ? 'ไม่พบสัญญาที่ตรงกับตัวกรอง' : 'ยังไม่มีสัญญาบริการ'
+                        }}</strong>
+                        @if (hasFilters()) {
+                          <button type="button" class="secondary" (click)="clearFilters()">
+                            ล้างตัวกรอง
+                          </button>
+                        } @else {
+                          <button type="button" class="secondary" (click)="openForm('Service')">
+                            เพิ่มสัญญาบริการ
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>เลขอ้างอิง</th>
+                  <th>รายการ</th>
+                  <th>สาขา</th>
+                  @if (view() === 'Reports') {
+                    @if (selectedModule === 'Service') {
+                      <th class="num">ค่าใช้จ่าย</th>
+                      <th class="num">≤ 12 เดือน</th>
+                      <th class="num">13–60 เดือน</th>
+                      <th class="num">> 60 เดือน</th>
+                    }
+                    @if (selectedModule === 'Capital') {
+                      <th class="num">ยอดจ่ายสะสม</th>
+                    }
+                    <th class="num">ยอดคงเหลือ</th>
+                  } @else {
+                    @if (selectedModule === 'Capital') {
+                      <th>หมวดรายจ่าย</th>
+                      <th>วันที่ PO / สัญญา</th>
+                    } @else if (selectedModule === 'LG') {
+                      <th>ประเภท</th>
+                      <th>ธนาคาร</th>
+                      <th>วันที่ออก LG</th>
+                      <th>วันเริ่มต้น</th>
+                    }
+                    @if (selectedModule !== 'Capital') {
+                      <th>วันสิ้นสุด</th>
+                    }
+                    <th class="num">
+                      {{ selectedModule === 'Service' ? 'ค่าใช้จ่าย/เดือน' : 'มูลค่า (บาท)' }}
+                    </th>
+                    @if (selectedModule === 'Capital') {
+                      <th class="num">ยอดจ่ายสะสม</th>
+                      <th class="num">ยอดคงเหลือ</th>
+                    }
+                    @if (selectedModule === 'LG') {
+                      <th>ผู้รับผิดชอบ</th>
+                    }
+                  }
+                  <th>สถานะ</th>
+                  <th>
+                    @if (view() === 'Reports' && selectedModule === 'Service') {
+                      จัดการ
+                    } @else {
+                      <span class="sr-only">รายละเอียด</span>
+                    }
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of pageRows(); track item.module + item.id) {
+                  @let statusLabel = status(item);
+                  <tr>
+                    <td>
+                      <button class="ref" (click)="openDetail(item)">
+                        {{ item.id }}
+                      </button>
+                    </td>
+                    <td>
+                      <strong>{{ item.name }}</strong><small>{{ item.party }}</small>
+                    </td>
+                    <td>
+                      <span class="branch">{{ item.branch }}</span>
+                    </td>
+                    @if (view() === 'Reports') {
+                      @if (selectedModule === 'Service') {
+                        <td class="num">{{ expense(item) | number: '1.2-2' }}</td>
+                        @for (value of commitmentValues(item); track $index) {
+                          <td class="num">{{ value | number: '1.2-2' }}</td>
+                        }
+                      }
+                      @if (selectedModule === 'Capital') {
+                        <td class="num">{{ paid(item) | number: '1.2-2' }}</td>
+                      }
+                      <td class="num">{{ remaining(item) | number: '1.2-2' }}</td>
+                    } @else {
+                      @if (selectedModule === 'Capital') {
+                        <td>{{ item.category || '—' }}</td>
+                        <td>{{ dateLabel(item.start) }}</td>
+                      } @else if (selectedModule === 'LG') {
+                        <td>{{ item.category || '—' }}</td>
+                        <td>{{ item.condition || '—' }}</td>
+                        <td>{{ dateLabel(item.issuedOn || '') }}</td>
+                        <td>{{ dateLabel(item.start) }}</td>
+                      }
+                      @if (selectedModule !== 'Capital') {
+                        <td>{{ dateLabel(item.end) }}</td>
+                      }
+                      <td class="num">
+                        {{ item.amount | number: '1.2-2' }}
+                      </td>
+                      @if (selectedModule === 'Capital') {
+                        <td class="num">{{ paid(item) | number: '1.2-2' }}</td>
+                        <td class="num">{{ remaining(item) | number: '1.2-2' }}</td>
+                      }
+                      @if (selectedModule === 'LG') {
+                        <td>{{ item.owner || '—' }}</td>
+                      }
+                    }
+                    <td>
+                      <span
+                        class="status"
+                        [class.active]="statusLabel === 'มีผล'"
+                        [class.warning]="statusLabel === 'ใกล้หมดอายุ'"
+                        ><i></i>{{ statusLabel }}</span
+                      >
+                    </td>
+                    <td>
+                      <div class="row-actions">
+                        @if (
+                          view() === 'Reports' &&
+                          item.module === 'Service' &&
+                          ['ใกล้หมดอายุ', 'หมดอายุ'].includes(statusLabel)
+                        ) {
+                          <button
+                            type="button"
+                            class="secondary renew-action"
+                            [attr.aria-label]="'ต่อสัญญา ' + item.id"
+                            (click)="openForm('Service', item, true)"
+                          >
+                            <span class="icon" aria-hidden="true">autorenew</span> ต่อสัญญา
+                          </button>
+                        }
+                        <button
+                          class="row-link icon"
+                          [attr.aria-label]="'ดูรายละเอียด ' + item.id"
+                          (click)="openDetail(item)"
+                        >
+                          chevron_right
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td
+                      [attr.colspan]="
+                        view() === 'Reports'
+                          ? selectedModule === 'Service'
+                            ? 10
+                            : selectedModule === 'Capital'
+                              ? 7
+                              : 6
+                          : selectedModule === 'Capital'
+                            ? 10
+                            : selectedModule === 'LG'
+                              ? 12
+                              : 7
+                      "
+                      class="empty"
+                    >
+                      ไม่พบรายการตามเงื่อนไขที่เลือก
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (view() === 'Reports' && reportTotals().length) {
+          <div class="report-totals">
+            <h3>
+              {{
+                selectedModule === 'LG' ? 'ยอดที่ยังมีผล แยกตามสาขาและประเภท' : 'ยอดคงเหลือแยกตามสาขา'
+              }}
+            </h3>
+            @for (total of reportTotals(); track total[0]) {
+              <span
+                >{{ total[0] }} <strong>฿{{ total[1] | number: '1.2-2' }}</strong></span
+              >
+            }
+          </div>
+        }
+        <footer class="panel-footer">
+          <span>{{ filtered().length }} จาก {{ scoped().length }} รายการ · THB</span>
+          @if (pageCount() > 1) {
+            <div class="table-pagination" aria-label="หน้ารายการ">
+              <button
+                type="button"
+                class="row-link icon"
+                aria-label="หน้าก่อนหน้า"
+                [disabled]="currentPage() === 1"
+                (click)="page.set(currentPage() - 1)"
+              >
+                chevron_left
+              </button>
+              <span>หน้า {{ currentPage() }} / {{ pageCount() }}</span>
+              <button
+                type="button"
+                class="row-link icon"
+                aria-label="หน้าถัดไป"
+                [disabled]="currentPage() === pageCount()"
+                (click)="page.set(currentPage() + 1)"
+              >
+                chevron_right
+              </button>
+            </div>
+          }
+        </footer>
+      </section>
+    </main>
+  </div>
+</div>
+
+@if (detail(); as item) {
+  @if (!draft()) {
+    <div class="overlay" (click)="detail.set(null)">
+      <section
+        class="dialog"
+        #activeDialog
+        tabindex="-1"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="detail-title"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="dialog-head">
+          <div>
+            <small>{{ item.module }} / {{ item.id }}</small>
+            <h2 id="detail-title">{{ item.name }}</h2>
+          </div>
+          <button class="row-link icon" aria-label="ปิด" (click)="detail.set(null)">close</button>
+        </div>
+        <dl class="details">
+          <div>
+            <dt>{{ item.module === 'LG' ? 'ผู้รับการค้ำประกัน' : 'คู่สัญญา' }}</dt>
+            <dd>{{ item.party }}</dd>
+          </div>
+          <div>
+            <dt>สาขา</dt>
+            <dd>{{ item.branch }}</dd>
+          </div>
+          <div>
+            <dt>วันที่เริ่มต้น</dt>
+            <dd>{{ dateLabel(item.start) }}</dd>
+          </div>
+          <div>
+            <dt>วันสิ้นสุด</dt>
+            <dd>{{ dateLabel(item.end) }}</dd>
+          </div>
+          <div>
+            <dt>{{ item.module === 'Service' ? 'ค่าใช้จ่ายรายเดือนรวม VAT' : 'มูลค่า (บาท)' }}</dt>
+            <dd>{{ item.amount | number: '1.2-2' }}</dd>
+          </div>
+          <div>
+            <dt>
+              {{
+                item.module === 'LG'
+                  ? 'ธนาคาร'
+                  : item.module === 'Capital'
+                    ? 'ประเภทเอกสาร'
+                    : 'เงื่อนไข'
+              }}
+            </dt>
+            <dd>{{ item.condition }}</dd>
+          </div>
+          <div>
+            <dt>สถานะ ณ {{ dateLabel(displayedDate()) }}</dt>
+            <dd>{{ status(item) }}</dd>
+          </div>
+          <div>
+            <dt>ยอดคงเหลือ (บาท)</dt>
+            <dd>{{ remaining(item) | number: '1.2-2' }}</dd>
+          </div>
+          @if (item.module === 'Capital') {
+            <div>
+              <dt>ยอดจ่ายสะสม (บาท)</dt>
+              <dd>{{ paid(item) | number: '1.2-2' }}</dd>
+            </div>
+          }
+          @if (item.module === 'Service') {
+            <div>
+              <dt>Type</dt>
+              <dd>{{ item.type || 'LO' }}</dd>
+            </div>
+            <div>
+              <dt>GL code</dt>
+              <dd>{{ item.glCode || '—' }}</dd>
+            </div>
+            <div>
+              <dt>อายุสัญญา</dt>
+              <dd>{{ contractMonths(item) }} เดือน</dd>
+            </div>
+            <div>
+              <dt>ต่อจากสัญญา</dt>
+              <dd>{{ item.parent ? item.parent : '—' }}</dd>
+            </div>
+          }
+          @if (item.notes) {
+            <div class="wide">
+              <dt>หมายเหตุ</dt>
+              <dd>{{ item.notes }}</dd>
+            </div>
+          }
+          @if (item.module === 'LG') {
+            <div>
+              <dt>วันที่ออก LG</dt>
+              <dd>{{ dateLabel(item.issuedOn || '') }}</dd>
+            </div>
+            <div>
+              <dt>ประเภทการค้ำประกัน</dt>
+              <dd>{{ item.category }}</dd>
+            </div>
+            <div>
+              <dt>ผู้รับผิดชอบ</dt>
+              <dd>{{ item.owner || '—' }}</dd>
+            </div>
+          }
+        </dl>
+        @if (item.module === 'Capital') {
+          <h3>ประวัติการจ่ายเงิน</h3>
+          @for (payment of item.payments ?? []; track payment.ref) {
+            <div class="payment-row">
+              <strong>{{ payment.ref }}</strong><span>{{ dateLabel(payment.date) }}</span
+              ><span>฿{{ payment.amount | number: '1.2-2' }}</span>
+            </div>
+          }
+          <form ngNativeValidate class="payment-form" (ngSubmit)="addPayment(item)">
+            <input
+              aria-label="เลข PV"
+              placeholder="เลข PV"
+              name="ref"
+              [(ngModel)]="payment.ref"
+              required
+            />
+            <input
+              aria-label="วันที่จ่าย"
+              type="date"
+              name="paydate"
+              [(ngModel)]="payment.date"
+              required
+            />
+            <input
+              aria-label="ยอดจ่าย"
+              placeholder="ยอดจ่าย"
+              type="number"
+              min="0.01"
+              step="0.01"
+              name="payamount"
+              [(ngModel)]="payment.amount"
+              required
+            />
+            <button class="secondary" type="submit">บันทึกยอดจ่าย</button>
+          </form>
+        }
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+        <div class="dialog-actions">
+          @if (item.module === 'Service' && ['ใกล้หมดอายุ', 'หมดอายุ'].includes(status(item))) {
+            <button class="secondary" (click)="openForm('Service', item, true)">ต่อสัญญา</button>
+          }
+          @if (item.module === 'LG' && !item.closed && item.start <= asAt()) {
+            <button class="secondary" (click)="updateDetail({ ...item, closed: asAt() })">
+              ปิด LG ณ {{ dateLabel(asAt()) }}
+            </button>
+          }
+          <button class="primary" (click)="openForm(item.module, item)">แก้ไขรายการ</button>
+        </div>
+      </section>
+    </div>
+  }
+}
+
+@if (draft(); as item) {
+  <div class="overlay" (click)="draft.set(null)">
+    <section
+      class="dialog"
+      #activeDialog
+      tabindex="-1"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="form-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="dialog-head">
+        <div>
+          <small>{{ item.module }}</small>
+          <h2 id="form-title">
+            {{ editingId ? 'แก้ไขรายการ' : item.parent ? 'ต่อสัญญา ' + item.parent : 'เพิ่มรายการใหม่' }}
+          </h2>
+        </div>
+        <button class="row-link icon" aria-label="ปิด" (click)="draft.set(null)">close</button>
+      </div>
+      <form ngNativeValidate (ngSubmit)="save(item)">
+        <div class="form-grid">
+          <label
+            >{{ item.module === 'Service' ? 'Agreement No.' : 'เลขอ้างอิง'
+            }}<input
+              name="id"
+              [ngModel]="item.id"
+              (ngModelChange)="item.id = $event"
+              [readOnly]="!!editingId"
+              required
+          /></label>
+          <label
+            >สาขา<input name="branch" [(ngModel)]="item.branch" list="branch-options" required
+          /></label>
+          <datalist id="branch-options">
+            @for (branch of branches(); track branch) {
+              <option [value]="branch"></option>
+            }
+          </datalist>
+          @if (item.module === 'Service') {
+            <label
+              >Type
+              <input
+                name="type"
+                [ngModel]="item.type ?? 'LO'"
+                (ngModelChange)="item.type = $event"
+                required
+            /></label>
+            <label>GL code <input name="glCode" [(ngModel)]="item.glCode" /></label>
+          }
+          <label class="wide"
+            >{{ item.module === 'LG' ? 'วัตถุประสงค์' : 'ชื่อรายการ' }}
+            <input name="name" [(ngModel)]="item.name" required />
+          </label>
+          <label class="wide"
+            >{{ item.module === 'LG' ? 'ค้ำประกันให้กับ' : 'คู่สัญญา' }}
+            <input name="party" [(ngModel)]="item.party" required />
+          </label>
+          <label>วันเริ่มต้น<input type="date" name="start" [(ngModel)]="item.start" required /></label>
+          <label
+            >วันสิ้นสุด<input
+              type="date"
+              name="end"
+              [(ngModel)]="item.end"
+              [required]="item.module === 'Service'"
+          /></label>
+          <label
+            >{{ item.module === 'Service' ? 'ค่าใช้จ่าย/เดือน รวม VAT (บาท)' : 'มูลค่า (บาท)'
+            }}<input
+              type="number"
+              name="amount"
+              [(ngModel)]="item.amount"
+              min="0"
+              step="0.01"
+              required
+          /></label>
+          <label
+            >{{
+              item.module === 'LG'
+                ? 'ธนาคาร'
+                : item.module === 'Capital'
+                  ? 'ประเภทเอกสาร'
+                  : 'เงื่อนไข'
+            }}
+            @if (item.module === 'LG') {
+              <input name="condition" [(ngModel)]="item.condition" required />
+            } @else {
+              <select name="condition" [(ngModel)]="item.condition" required>
+                @for (
+                  option of item.module === 'Capital' ? ['PO', 'Contract'] : ['N/A', 'ROU', 'RPT'];
+                  track option
+                ) {
+                  <option>{{ option }}</option>
+                }
+              </select>
+            }
+          </label>
+          @if (item.module === 'Service' && item.start && item.end) {
+            <div class="wide duration">อายุสัญญา {{ contractMonths(item) }} เดือน</div>
+          }
+          @if (item.module === 'LG') {
+            <label
+              >ประเภทการค้ำประกัน<select name="category" [(ngModel)]="item.category" required>
+                <option value="">เลือกประเภท</option>
+                @for (option of lgTypes; track option) {
+                  <option>{{ option }}</option>
+                }
+              </select></label
+            >
+            <label>ผู้รับผิดชอบ<input name="owner" [(ngModel)]="item.owner" required /></label>
+            <label
+              >วันที่ออก LG<input type="date" name="issuedOn" [(ngModel)]="item.issuedOn"
+            /></label>
+          }
+          @if (item.module === 'Capital') {
+            <label>หมวดรายจ่าย<input name="category" [(ngModel)]="item.category" /></label>
+          }
+          <label class="wide">หมายเหตุ <input name="notes" [(ngModel)]="item.notes" /></label>
+        </div>
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+        <div class="dialog-actions">
+          <button class="secondary" type="button" (click)="draft.set(null)">ยกเลิก</button
+          ><button class="primary" type="submit">บันทึก</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (importing()) {
+  <div class="overlay" (click)="setImportOpen(false)">
+    <section
+      class="dialog import-dialog"
+      #activeDialog
+      tabindex="-1"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="import-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="dialog-head">
+        <div>
+          <small>Capital</small>
+          <h2 id="import-title">นำเข้ารายการจ่ายจาก Excel</h2>
+        </div>
+        <button class="row-link icon" aria-label="ปิด" (click)="setImportOpen(false)">close</button>
+      </div>
+      <p>กรอกเลขอ้างอิง เลข PV วันที่จ่าย (YYYY-MM-DD หรือวันที่ใน Excel) และยอดจ่ายในเทมเพลต</p>
+      <div class="payment-form">
+        <a class="secondary" href="capital-payments.xlsx" download>ดาวน์โหลดเทมเพลต</a
+        ><input
+          #file
+          type="file"
+          aria-label="เลือกไฟล์ Excel"
+          accept=".xlsx"
+          (change)="readPayments(file)"
+        />
+      </div>
+      @if (importBusy()) {
+        <p role="status">กำลังตรวจสอบไฟล์…</p>
+      }
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      @if (preview().length) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>แถว</th>
+                <th>เลขอ้างอิง</th>
+                <th>เลข PV</th>
+                <th>วันที่จ่าย</th>
+                <th class="num">ยอดจ่าย</th>
+                <th>ผลตรวจสอบ</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of preview(); track row.row) {
+                <tr>
+                  <td>{{ row.row }}</td>
+                  <td>{{ row.contract || '—' }}</td>
+                  <td>{{ row.ref || '—' }}</td>
+                  <td>{{ row.date || '—' }}</td>
+                  <td class="num">{{ row.amount | number: '1.2-2' }}</td>
+                  <td [class.error]="row.issue">{{ row.issue || 'พร้อมนำเข้า' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <div class="dialog-actions">
+        <button class="secondary" (click)="setImportOpen(false)">ยกเลิก</button
+        ><button class="primary" [disabled]="!canImport()" (click)="confirmPayments()">
+          ยืนยันนำเข้า
+        </button>
+      </div>
+    </section>
+  </div>
+}
+@if (notice()) {
+  <div class="toast" role="status">
+    <span class="icon">check_circle</span>{{ notice()
+    }}<button class="row-link icon" aria-label="ปิดข้อความ" (click)="notice.set('')">close</button>
+  </div>
+}
